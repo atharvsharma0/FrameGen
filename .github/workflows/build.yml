@@ -56,6 +56,11 @@ jobs:
           fi
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "Building project in: $PROJECT_DIR"
+          # Loom 1.14 disables the legacy Mixin annotation processor by default.
+          # Enable it so the processor receives Fabric/Yarn obfuscation mappings.
+          if grep -q "defaultRefmapName" "$BUILD_FILE" && ! grep -q "useLegacyMixinAp" "$BUILD_FILE"; then
+            sed -i '/defaultRefmapName/i\        useLegacyMixinAp = true' "$BUILD_FILE"
+          fi
           cd "$PROJECT_DIR"
           gradle --no-daemon build
 
