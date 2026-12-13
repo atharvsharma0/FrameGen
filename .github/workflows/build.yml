@@ -21,16 +21,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+          cache-disabled: true
 
       - name: Extract source ZIP
         shell: bash
@@ -60,8 +60,6 @@ jobs:
           fi
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "Building project in: $PROJECT_DIR"
-          # Loom 1.14 disables the legacy Mixin annotation processor by default.
-          # Enable it when the project declares a refmap.
           if grep -q "defaultRefmapName" "$BUILD_FILE" && ! grep -q "useLegacyMixinAp" "$BUILD_FILE"; then
             sed -i '/defaultRefmapName/i\        useLegacyMixinAp = true' "$BUILD_FILE"
           fi
