@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip'
       - 'IGX-Prototype-0.4.0-Intel-UHD-Source.zip'
       - 'IGX-Prototype-0.2.0-working-source.zip'
       - 'IGX-Prototype-0.2.0-working-source-fixed.zip'
@@ -35,7 +36,9 @@ jobs:
       - name: Extract source ZIP
         shell: bash
         run: |
-          if [ -f IGX-Prototype-0.4.0-Intel-UHD-Source.zip ]; then
+          if [ -f IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip ]; then
+            ZIP_FILE="IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip"
+          elif [ -f IGX-Prototype-0.4.0-Intel-UHD-Source.zip ]; then
             ZIP_FILE="IGX-Prototype-0.4.0-Intel-UHD-Source.zip"
           elif [ -f IGX-Prototype-0.2.0-working-source-fixed.zip ]; then
             ZIP_FILE="IGX-Prototype-0.2.0-working-source-fixed.zip"
@@ -69,7 +72,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: IGX-0.4.0-Intel-UHD-JAR
+          name: IGX-0.6.0-Experimental-FrameBlend-JAR
           path: source/**/build/libs/igx-*.jar
           if-no-files-found: error
           retention-days: 14
