@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'IGX-Prototype-0.6.1-Maven-Retry-Fix.zip'
       - 'IGX-Prototype-0.6.1-RenderPipelines-Fix-Source.zip'
       - 'IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip'
       - 'IGX-Prototype-0.4.0-Intel-UHD-Source.zip'
@@ -28,16 +29,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle
+      - name: Set up Gradle with dependency cache
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
-          cache-disabled: true
 
       - name: Extract source ZIP
         shell: bash
         run: |
-          if [ -f IGX-Prototype-0.6.1-RenderPipelines-Fix-Source.zip ]; then
+          if [ -f IGX-Prototype-0.6.1-Maven-Retry-Fix.zip ]; then
+            ZIP_FILE="IGX-Prototype-0.6.1-Maven-Retry-Fix.zip"
+          elif [ -f IGX-Prototype-0.6.1-RenderPipelines-Fix-Source.zip ]; then
             ZIP_FILE="IGX-Prototype-0.6.1-RenderPipelines-Fix-Source.zip"
           elif [ -f IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip ]; then
             ZIP_FILE="IGX-Prototype-0.6.0-Experimental-FrameBlend-Source.zip"
@@ -55,7 +57,7 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-      - name: Build mod
+      - name: Build mod (retry transient Maven failures)
         shell: bash
         run: |
           BUILD_FILE="$(find source -type f -name build.gradle -print -quit)"
@@ -70,12 +72,24 @@ jobs:
             sed -i '/defaultRefmapName/i\        useLegacyMixinAp = true' "$BUILD_FILE"
           fi
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace build
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt of 3"
+            if gradle --no-daemon --stacktrace build; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retrying in case Maven rate limiting is temporary."
+              sleep "$delay"
+            fi
+          done
+          echo "ERROR: Build failed after 3 attempts."
+          exit 1
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: IGX-0.6.1-RenderPipelines-Fix-JAR
+          name: IGX-0.6.1-Maven-Retry-Fix-JAR
           path: source/**/build/libs/igx-*.jar
           if-no-files-found: error
           retention-days: 14
