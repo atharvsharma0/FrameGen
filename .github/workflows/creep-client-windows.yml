@@ -52,7 +52,7 @@ jobs:
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
           )
           $manifest = Join-Path $env:PROJECT_DIR 'vcpkg.json'
-          if (Test-Path $manifest -and $env:VCPKG_INSTALLATION_ROOT) {
+          if ((Test-Path $manifest) -and $env:VCPKG_INSTALLATION_ROOT) {
             $args += "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           }
           cmake @args
