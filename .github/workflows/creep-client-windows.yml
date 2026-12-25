@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/creep-client-windows.yml'
-      - 'CREEP_CLIENT_V9_MODRINTH_OFFLINE_FIX_SOURCE.zip'
+      - 'CREEP_CLIENT_V9_MANUAL_SOURCE_PATCH.zip'
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
       - name: Extract Creep Client source
         shell: pwsh
         run: |
-          $archive = 'CREEP_CLIENT_V9_MODRINTH_OFFLINE_FIX_SOURCE.zip'
+          $archive = 'CREEP_CLIENT_V9_MANUAL_SOURCE_PATCH.zip'
           if (!(Test-Path $archive)) { throw "Source archive not found: $archive" }
           New-Item -ItemType Directory -Force -Path source | Out-Null
           Expand-Archive -LiteralPath $archive -DestinationPath source -Force
@@ -41,6 +41,129 @@ jobs:
           if (!$cmake) { throw 'No CMakeLists.txt found in the source archive.' }
           "PROJECT_DIR=$($cmake.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "CMake project: $($cmake.Directory.FullName)"
+          $gitmodules = Join-Path $env:PROJECT_DIR '.gitmodules'
+          if (Test-Path $gitmodules) {
+            $entries = git config -f $gitmodules --get-regexp '^submodule\..*\.path
+      - name: Configure CMake (x64)
+        shell: pwsh
+        run: |
+          $args = @(
+            '-S', $env:PROJECT_DIR,
+            '-B', 'build',
+            '-G', 'Visual Studio 17 2022',
+            '-A', 'x64',
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          )
+          $manifest = Join-Path $env:PROJECT_DIR 'vcpkg.json'
+          if ((Test-Path $manifest) -and $env:VCPKG_INSTALLATION_ROOT) {
+            $args += "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          }
+          cmake @args
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage and deploy Qt runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          cmake --install build --config Release --prefix package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $apps = Get-ChildItem package -Filter *.exe -Recurse
+          if (!$apps) {
+            $built = Get-ChildItem build -Filter *.exe -Recurse |
+              Where-Object { $_.FullName -match '\\Release\\' -and $_.Name -notmatch '^(cmake|ninja|windeployqt)' } |
+              Select-Object -First 1
+            if (!$built) { throw 'Build completed but no application executable was found.' }
+            Copy-Item $built.FullName package
+            $apps = Get-ChildItem package -Filter *.exe -Recurse
+          }
+          foreach ($app in $apps) {
+            & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --compiler-runtime $app.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Compress-Archive -Path 'package/*' -DestinationPath 'CREEP_CLIENT_V9_Windows_x64.zip' -Force
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CREEP_CLIENT_V9_Windows_x64
+          path: CREEP_CLIENT_V9_Windows_x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+            foreach ($entry in $entries) {
+              $parts = $entry -split '\s+', 2
+              $section = $parts[0] -replace '\.path
+      - name: Configure CMake (x64)
+        shell: pwsh
+        run: |
+          $args = @(
+            '-S', $env:PROJECT_DIR,
+            '-B', 'build',
+            '-G', 'Visual Studio 17 2022',
+            '-A', 'x64',
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          )
+          $manifest = Join-Path $env:PROJECT_DIR 'vcpkg.json'
+          if ((Test-Path $manifest) -and $env:VCPKG_INSTALLATION_ROOT) {
+            $args += "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          }
+          cmake @args
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage and deploy Qt runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          cmake --install build --config Release --prefix package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $apps = Get-ChildItem package -Filter *.exe -Recurse
+          if (!$apps) {
+            $built = Get-ChildItem build -Filter *.exe -Recurse |
+              Where-Object { $_.FullName -match '\\Release\\' -and $_.Name -notmatch '^(cmake|ninja|windeployqt)' } |
+              Select-Object -First 1
+            if (!$built) { throw 'Build completed but no application executable was found.' }
+            Copy-Item $built.FullName package
+            $apps = Get-ChildItem package -Filter *.exe -Recurse
+          }
+          foreach ($app in $apps) {
+            & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --compiler-runtime $app.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Compress-Archive -Path 'package/*' -DestinationPath 'CREEP_CLIENT_V9_Windows_x64.zip' -Force
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CREEP_CLIENT_V9_Windows_x64
+          path: CREEP_CLIENT_V9_Windows_x64.zip
+          if-no-files-found: error
+          retention-days: 14
+, ''
+              $relativePath = $parts[1]
+              $url = git config -f $gitmodules --get "$section.url"
+              $destination = Join-Path $env:PROJECT_DIR $relativePath
+              if (!(Test-Path $destination) -or !(Get-ChildItem -Force $destination -ErrorAction SilentlyContinue)) {
+                if (!$url) { throw "Missing submodule URL for $relativePath" }
+                if ($url.StartsWith('../')) { $url = 'https://github.com/PrismLauncher/' + $url.Substring(3) }
+                Write-Host "Restoring source dependency $relativePath from $url"
+                New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+                git clone --depth 1 $url $destination
+                if ($LASTEXITCODE -ne 0) { throw "Failed to restore dependency $relativePath" }
+              }
+            }
+          }
 
       - name: Configure CMake (x64)
         shell: pwsh
