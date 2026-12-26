@@ -80,7 +80,7 @@ jobs:
           if (!(Test-Path $sourceFile)) { throw "ArchiveWriter.cpp not found: $sourceFile" }
           $source = Get-Content -LiteralPath $sourceFile -Raw
           $old = '.arg(err.message())'
-          $new = '.arg(StringUtils::fromStdString(err.message()))'
+          $new = '.arg(QString::fromStdString(err.message()))'
           $count = ([regex]::Matches($source, [regex]::Escape($old))).Count
           if ($count -lt 2) {
             throw "Expected at least two std::string QString::arg calls, found $count. Source layout differs; refusing unsafe patch."
