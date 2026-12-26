@@ -28,7 +28,7 @@ jobs:
           modules: qtnetworkauth
           cache: true
 
-      - name: Extract Creep Client source
+      - name: Extract Creep Client source and restore archive submodules
         shell: pwsh
         run: |
           $archive = 'CREEP_CLIENT_12.0.0-main_Account-Branding-Fix.zip'
@@ -36,32 +36,41 @@ jobs:
           New-Item -ItemType Directory -Force -Path source | Out-Null
           Expand-Archive -LiteralPath $archive -DestinationPath source -Force
           $cmake = Get-ChildItem source -Filter CMakeLists.txt -Recurse |
+            Where-Object { Test-Path (Join-Path $_.Directory.FullName 'launcher') } |
             Sort-Object { $_.FullName.Length } |
             Select-Object -First 1
+          if (!$cmake) {
+            $cmake = Get-ChildItem source -Filter CMakeLists.txt -Recurse |
+              Sort-Object { $_.FullName.Length } |
+              Select-Object -First 1
+          }
           if (!$cmake) { throw 'No CMakeLists.txt found in the source archive.' }
           $projectDir = $cmake.Directory.FullName
           "PROJECT_DIR=$projectDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "CMake project: $projectDir"
 
-          $gitmodules = Join-Path $projectDir '.gitmodules'
-          if (Test-Path $gitmodules) {
-            $entries = git config -f $gitmodules --get-regexp '^submodule\..*\.path$'
-            foreach ($entry in $entries) {
-              $parts = $entry -split '\s+', 2
-              if ($parts.Count -ne 2) { continue }
-              $section = $parts[0] -replace '\.path$', ''
-              $relativePath = $parts[1]
-              $url = git config -f $gitmodules --get "$section.url"
-              $destination = Join-Path $projectDir $relativePath
-              if (!(Test-Path $destination) -or !(Get-ChildItem -Force $destination -ErrorAction SilentlyContinue)) {
-                if (!$url) { throw "Missing submodule URL for $relativePath" }
-                if ($url.StartsWith('../')) { $url = 'https://github.com/PrismLauncher/' + $url.Substring(3) }
-                New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
-                Write-Host "Restoring dependency $relativePath from $url"
-                git clone --depth 1 $url $destination
-                if ($LASTEXITCODE -ne 0) { throw "Failed to restore dependency $relativePath" }
-              }
+          # ZIP archives do not preserve Git submodule contents. Restore the
+          # two dependencies declared by PrismLauncher .gitmodules explicitly.
+          $dependencies = @(
+            @{ Path = 'libraries/libnbtplusplus'; Url = 'https://github.com/PrismLauncher/libnbtplusplus.git' },
+            @{ Path = 'cmake/vcpkg'; Url = 'https://github.com/microsoft/vcpkg.git' }
+          )
+          foreach ($dependency in $dependencies) {
+            $destination = Join-Path $projectDir $dependency.Path
+            $marker = Join-Path $destination 'CMakeLists.txt'
+            if (!(Test-Path $marker)) {
+              if (Test-Path $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
+              New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+              Write-Host "Cloning required dependency $($dependency.Path)"
+              git clone --depth 1 $dependency.Url $destination
+              if ($LASTEXITCODE -ne 0) { throw "Failed to clone $($dependency.Path)" }
+            } else {
+              Write-Host "Dependency already present: $($dependency.Path)"
             }
+          }
+
+          if (!(Test-Path (Join-Path $projectDir 'libraries/libnbtplusplus/CMakeLists.txt'))) {
+            throw 'libnbtplusplus is still missing after dependency restoration.'
           }
 
       - name: Configure CMake (x64)
