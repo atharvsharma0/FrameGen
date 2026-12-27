@@ -105,6 +105,61 @@ jobs:
           Set-Content -LiteralPath $mainFile -Value $main -NoNewline
           Write-Host "Updated main.cpp to initialize the generated creepclient Qt resource"
 
+          # Apply the Creep Client reference palette to the custom home screen.
+          $homeFile = Join-Path $env:PROJECT_DIR 'launcher/ui/CreepHome.h'
+          if (!(Test-Path $homeFile)) { throw "CreepHome.h not found: $homeFile" }
+          $home = Get-Content -LiteralPath $homeFile -Raw
+          $styleStart = '    central->setStyleSheet('
+          $styleEnd = '    );' 
+          $start = $home.IndexOf($styleStart)
+          if ($start -lt 0) { throw 'CreepHome stylesheet start not found.' }
+          $end = $home.IndexOf($styleEnd, $start)
+          if ($end -lt 0) { throw 'CreepHome stylesheet end not found.' }
+          $newStyle = @'
+              central->setStyleSheet(R"QSS(
+                  QWidget { color: #edf7f5; font-family: 'Segoe UI'; font-size: 10pt; background: #09151d; }
+                  #creepSide { background: #0d2028; border: 1px solid #24414a; border-radius: 20px; }
+                  #creepBrandIcon, QLabel { background: transparent; border: 0; }
+                  #creepNav { text-align: left; padding: 13px 15px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: #a9c0c3; font-weight: 650; }
+                  #creepNav:hover { background: #15313a; color: #f5ffff; border-color: #2b5a61; }
+                  #creepNav:checked { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #174d42, stop:1 #193b54); border: 1px solid #65e9a0; color: #b8ffd0; }
+                  #creepWelcome { font-size: 34px; font-weight: 800; color: #f5ffff; background: transparent; }
+                  #creepSubtitle { font-size: 11pt; color: #a9c2c6; background: transparent; }
+                  #creepHeading { font-size: 18px; font-weight: 750; color: #edfafa; padding-top: 8px; }
+                  #creepPlay { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #83f66d, stop:0.55 #20d99b, stop:1 #12c9b7); color: #061a14; font-size: 13pt; font-weight: 900; border: 1px solid #9aff9a; border-radius: 12px; padding: 14px 46px; }
+                  #creepPlay:hover { background: #a7ff91; }
+                  #creepMore, #creepQuick, #creepAccount { background: #122832; border: 1px solid #31505a; border-radius: 12px; padding: 12px 17px; color: #e3f5f3; font-weight: 650; }
+                  #creepMore:hover, #creepQuick:hover, #creepAccount:hover { background: #1a3942; border-color: #62d8c7; }
+                  #creepAccount { border: 1px solid transparent; border-radius: 12px; background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #1bcf9a, stop:1 #a34fe5); color: white; font-weight: 800; }
+                  #creepCard { background: #112630; border: 1px solid #31515d; border-radius: 15px; padding: 18px; text-align: left; color: #edfafa; font-weight: 700; }
+                  #creepCard:hover { background: #183943; border-color: #6ee9ba; }
+                  QToolTip { background: #142c35; color: #f1ffff; border: 1px solid #62d8c7; padding: 7px; border-radius: 6px; }
+              )QSS");
+'@
+          $home = $home.Substring(0, $start) + $newStyle + $home.Substring($end + $styleEnd.Length)
+          Set-Content -LiteralPath $homeFile -Value $home -NoNewline
+          Write-Host 'Applied teal, emerald, cyan and violet Creep Client reference styling'
+
+          # Apply matching dark surfaces and gradient accent styling across dialogs.
+          $themeFile = Join-Path $env:PROJECT_DIR 'launcher/ui/themes/DarkTheme.cpp'
+          if (!(Test-Path $themeFile)) { throw "DarkTheme.cpp not found: $themeFile" }
+          $theme = Get-Content -LiteralPath $themeFile -Raw
+          $theme = $theme.Replace('QColor(11, 13, 20)', 'QColor(9, 21, 29)')
+          $theme = $theme.Replace('QColor(8, 10, 16)', 'QColor(7, 17, 25)')
+          $theme = $theme.Replace('QColor(22, 26, 38)', 'QColor(18, 40, 49)')
+          $theme = $theme.Replace('QColor(26, 31, 45)', 'QColor(18, 40, 50)')
+          $theme = $theme.Replace('QColor(57, 255, 136)', 'QColor(111, 245, 132)')
+          $theme = $theme.Replace('#0b0d14', '#09151d').Replace('#080a10', '#071119')
+          $theme = $theme.Replace('#0e111a', '#0d2028').Replace('#12151f', '#102630')
+          $theme = $theme.Replace('#151925', '#142b35').Replace('#1a1f2d', '#1a3942')
+          $theme = $theme.Replace('#212638', '#24414a').Replace('#2a3045', '#31505a')
+          $theme = $theme.Replace('#39ff88', '#83f66d').Replace('#7dffb0', '#a7ff91')
+          $theme = $theme.Replace('#1d3a27', '#174d42').Replace('#245b36', '#1b5c50')
+          $theme = $theme.Replace('#39ff88', '#83f66d')
+          $theme = $theme.Replace('stop:0 #39ff88, stop:1 #14c9a0', 'stop:0 #83f66d, stop:0.55 #20d99b, stop:1 #a34fe5')
+          Set-Content -LiteralPath $themeFile -Value $theme -NoNewline
+          Write-Host 'Applied matching Creep Client palette to application theme'
+
       - name: Configure CMake (x64)
         shell: pwsh
         run: |
