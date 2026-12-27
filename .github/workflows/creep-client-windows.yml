@@ -89,6 +89,22 @@ jobs:
           Set-Content -LiteralPath $sourceFile -Value $source -NoNewline
           Write-Host "Patched $count QString::arg(std::string) calls in ArchiveWriter.cpp"
 
+          # The Creep Client branding archive generates qrc_creepclient.cpp,
+          # not qrc_prismlauncher.cpp. main.cpp must initialize the resource
+          # collection that actually exists or MSVC fails with LNK2001.
+          $mainFile = Join-Path $env:PROJECT_DIR 'launcher/main.cpp'
+          if (!(Test-Path $mainFile)) { throw "launcher/main.cpp not found: $mainFile" }
+          $main = Get-Content -LiteralPath $mainFile -Raw
+          $oldResource = 'Q_INIT_RESOURCE(prismlauncher);'
+          $newResource = 'Q_INIT_RESOURCE(creepclient);'
+          $resourceCount = ([regex]::Matches($main, [regex]::Escape($oldResource))).Count
+          if ($resourceCount -ne 1) {
+            throw "Expected exactly one Q_INIT_RESOURCE(prismlauncher) call, found $resourceCount. Refusing unsafe resource patch."
+          }
+          $main = $main.Replace($oldResource, $newResource)
+          Set-Content -LiteralPath $mainFile -Value $main -NoNewline
+          Write-Host "Updated main.cpp to initialize the generated creepclient Qt resource"
+
       - name: Configure CMake (x64)
         shell: pwsh
         run: |
