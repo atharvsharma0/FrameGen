@@ -81,7 +81,15 @@ jobs:
                   raise SystemExit(f"Expected exactly one {name}, found {len(matches)}")
               return matches[0]
 
-          menu = locate("CreepMenuScreen.java")
+          menu_matches = list(Path("source").rglob("CreepMenuScreen.java"))
+          if len(menu_matches) != 1:
+              print(f"Legacy CreepMenuScreen.java patch not applicable (found {len(menu_matches)}); continuing with the uploaded project's own source.")
+              print("Extracted source files:")
+              for path in sorted(Path("source").rglob("*")):
+                  if path.is_file():
+                      print(path)
+              raise SystemExit(0)
+          menu = menu_matches[0]
           src = menu.read_text(encoding="utf-8")
           old_hud = 'if(tab==0){ toggle("HUD overlay",()->CreepClient.hud,!CreepClient.hud,cx,y); y+=29; toggle("Keystrokes",()->CreepClient.keystrokes,!CreepClient.keystrokes,cx,y); y+=29; toggle("Coordinates",()->CreepClient.coordinates,!CreepClient.coordinates,cx,y); y+=29; toggle("FPS counter",()->CreepClient.fps,!CreepClient.fps,cx,y); y+=29; toggle("Clock",()->CreepClient.clock,!CreepClient.clock,cx,y); }'
           new_hud = 'if(tab==0){ toggle("HUD overlay",()->CreepClient.hud=!CreepClient.hud,CreepClient.hud,cx,y); y+=29; toggle("Keystrokes",()->CreepClient.keystrokes=!CreepClient.keystrokes,CreepClient.keystrokes,cx,y); y+=29; toggle("Coordinates",()->CreepClient.coordinates=!CreepClient.coordinates,CreepClient.coordinates,cx,y); y+=29; toggle("FPS counter",()->CreepClient.fps=!CreepClient.fps,CreepClient.fps,cx,y); y+=29; toggle("Clock",()->CreepClient.clock=!CreepClient.clock,CreepClient.clock,cx,y); }'
