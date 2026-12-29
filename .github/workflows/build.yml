@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'creep-client-1.21.11.zip'
       - 'CREEP_Client_Fabric_1.21.11_Source.zip'
       - 'IGX-0.7.0-phase1.zip'
       - 'IGX-Prototype-0.6.1-RenderAPI-Fix.zip'
@@ -40,7 +41,9 @@ jobs:
       - name: Extract source ZIP
         shell: bash
         run: |
-          if [ -f CREEP_Client_Fabric_1.21.11_Source.zip ]; then
+          if [ -f creep-client-1.21.11.zip ]; then
+            ZIP_FILE="creep-client-1.21.11.zip"
+          elif [ -f CREEP_Client_Fabric_1.21.11_Source.zip ]; then
             ZIP_FILE="CREEP_Client_Fabric_1.21.11_Source.zip"
           elif [ -f IGX-0.7.0-phase1.zip ]; then
             ZIP_FILE="IGX-0.7.0-phase1.zip"
