@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'CREEP_Client_Fabric_1.21.11_Source.zip'
       - 'IGX-0.7.0-phase1.zip'
       - 'IGX-Prototype-0.6.1-RenderAPI-Fix.zip'
       - 'IGX-Prototype-0.6.1-Maven-Retry-Fix.zip'
@@ -39,7 +40,9 @@ jobs:
       - name: Extract source ZIP
         shell: bash
         run: |
-          if [ -f IGX-0.7.0-phase1.zip ]; then
+          if [ -f CREEP_Client_Fabric_1.21.11_Source.zip ]; then
+            ZIP_FILE="CREEP_Client_Fabric_1.21.11_Source.zip"
+          elif [ -f IGX-0.7.0-phase1.zip ]; then
             ZIP_FILE="IGX-0.7.0-phase1.zip"
           elif [ -f IGX-Prototype-0.6.1-RenderAPI-Fix.zip ]; then
             ZIP_FILE="IGX-Prototype-0.6.1-RenderAPI-Fix.zip"
@@ -95,7 +98,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: IGX-0.7.0-phase1-JAR
-          path: source/**/build/libs/igx-*.jar
+          name: Creep-Fabric-Mod-JAR
+          path: source/**/build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
