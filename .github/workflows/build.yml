@@ -95,7 +95,7 @@ jobs:
           client = locate("CreepClient.java")
           src = client.read_text(encoding="utf-8")
           if "import net.minecraft.util.Identifier;" not in src:
-              src = src.replace("import net.minecraft.util.Formatting;", "import net.minecraft.util.Formatting;\\nimport net.minecraft.util.Identifier;", 1)
+              src = src.replace("import net.minecraft.util.Formatting;", "import net.minecraft.util.Formatting;" + chr(10) + "import net.minecraft.util.Identifier;", 1)
           old_key = 'new KeyBinding("key.creepclient.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.creepclient.main")'
           new_key = 'new KeyBinding("key.creepclient.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.create(Identifier.of("creepclient", "main")))'
           if old_key not in src:
