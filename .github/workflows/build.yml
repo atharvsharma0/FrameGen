@@ -69,7 +69,13 @@ jobs:
       - name: Inspect Fabric source compile targets
         shell: bash
         run: |
-          find source -type f \\( -name 'CreepMenuScreen.java' -o -name 'CreepClient.java' \\) -print -exec sed -n '1,240p' {} \\\;
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ("CreepMenuScreen.java", "CreepClient.java"):
+              for path in Path("source").rglob(name):
+                  print(f"\\n===== {path} =====")
+                  print(path.read_text(encoding="utf-8"))
+          PY
 
       - name: Build mod (retry transient Maven failures)
         shell: bash
