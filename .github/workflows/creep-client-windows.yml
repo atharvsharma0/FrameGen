@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/creep-client-windows.yml'
       - 'CREEP_CLIENT_12.0.0-main_Account-Branding-Fix.zip'
+      - 'Creep_Client_Only_Edited_Source.zip'
   workflow_dispatch:
 
 permissions:
@@ -159,6 +160,18 @@ jobs:
           $theme = $theme.Replace('stop:0 #39ff88, stop:1 #14c9a0', 'stop:0 #83f66d, stop:0.55 #20d99b, stop:1 #a34fe5')
           Set-Content -LiteralPath $themeFile -Value $theme -NoNewline
           Write-Host 'Applied matching Creep Client palette to application theme'
+
+      - name: Overlay latest uploaded Creep Client UI edits
+        shell: pwsh
+        run: |
+          $overlay = 'Creep_Client_Only_Edited_Source.zip'
+          if (!(Test-Path $overlay)) { throw "Uploaded UI source archive not found: $overlay" }
+          Expand-Archive -LiteralPath $overlay -DestinationPath $env:PROJECT_DIR -Force
+          $home = Join-Path $env:PROJECT_DIR 'launcher/ui/CreepHome.h'
+          $theme = Join-Path $env:PROJECT_DIR 'launcher/ui/themes/DarkTheme.cpp'
+          if (!(Test-Path $home)) { throw 'Uploaded CreepHome.h overlay was not applied.' }
+          if (!(Test-Path $theme)) { throw 'Uploaded DarkTheme.cpp overlay was not applied.' }
+          Write-Host 'Verified both uploaded Creep Client UI files are in the build source.'
 
       - name: Configure CMake (x64)
         shell: pwsh
