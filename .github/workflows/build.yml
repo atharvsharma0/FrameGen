@@ -66,6 +66,50 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
+      - name: Patch Minecraft 1.21.11 source compatibility
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def locate(name):
+              matches = list(Path("source").rglob(name))
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one {name}, found {len(matches)}")
+              return matches[0]
+
+          menu = locate("CreepMenuScreen.java")
+          src = menu.read_text(encoding="utf-8")
+          old_hud = 'if(tab==0){ toggle("HUD overlay",()->CreepClient.hud,!CreepClient.hud,cx,y); y+=29; toggle("Keystrokes",()->CreepClient.keystrokes,!CreepClient.keystrokes,cx,y); y+=29; toggle("Coordinates",()->CreepClient.coordinates,!CreepClient.coordinates,cx,y); y+=29; toggle("FPS counter",()->CreepClient.fps,!CreepClient.fps,cx,y); y+=29; toggle("Clock",()->CreepClient.clock,!CreepClient.clock,cx,y); }'
+          new_hud = 'if(tab==0){ toggle("HUD overlay",()->CreepClient.hud=!CreepClient.hud,CreepClient.hud,cx,y); y+=29; toggle("Keystrokes",()->CreepClient.keystrokes=!CreepClient.keystrokes,CreepClient.keystrokes,cx,y); y+=29; toggle("Coordinates",()->CreepClient.coordinates=!CreepClient.coordinates,CreepClient.coordinates,cx,y); y+=29; toggle("FPS counter",()->CreepClient.fps=!CreepClient.fps,CreepClient.fps,cx,y); y+=29; toggle("Clock",()->CreepClient.clock=!CreepClient.clock,CreepClient.clock,cx,y); }'
+          if old_hud not in src:
+              raise SystemExit("HUD toggle source did not match expected original; refusing unsafe patch")
+          src = src.replace(old_hud, new_hud, 1)
+          old_visual = 'if(tab==1){ toggle("Custom crosshair",()->CreepClient.customCrosshair,!CreepClient.customCrosshair,cx,y); y+=29;'
+          new_visual = 'if(tab==1){ toggle("Custom crosshair",()->CreepClient.customCrosshair=!CreepClient.customCrosshair,CreepClient.customCrosshair,cx,y); y+=29;'
+          if old_visual not in src:
+              raise SystemExit("Visual toggle source did not match expected original; refusing unsafe patch")
+          src = src.replace(old_visual, new_visual, 1)
+          menu.write_text(src, encoding="utf-8")
+
+          client = locate("CreepClient.java")
+          src = client.read_text(encoding="utf-8")
+          if "import net.minecraft.util.Identifier;" not in src:
+              src = src.replace("import net.minecraft.util.Formatting;", "import net.minecraft.util.Formatting;\\nimport net.minecraft.util.Identifier;", 1)
+          old_key = 'new KeyBinding("key.creepclient.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.creepclient.main")'
+          new_key = 'new KeyBinding("key.creepclient.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.create(Identifier.of("creepclient", "main")))'
+          if old_key not in src:
+              raise SystemExit("KeyBinding constructor did not match expected 1.21.11-incompatible source")
+          src = src.replace(old_key, new_key, 1)
+          old_border = 'int w=i==4?50:22; d.fill(xs[i],ys[i],xs[i]+w,ys[i]+21,down?0xDD087A43:0xBB09130D); d.drawBorder(xs[i],ys[i],w,21,down?accent:0xFF31533D); d.drawCenteredTextWithShadow(mc.textRenderer,keys[i],xs[i]+w/2,ys[i]+7,0xFFFFFFFF);'
+          new_border = 'int w=i==4?50:22; int border=down?accent:0xFF31533D; d.fill(xs[i],ys[i],xs[i]+w,ys[i]+21,down?0xDD087A43:0xBB09130D); d.fill(xs[i],ys[i],xs[i]+w,ys[i]+1,border); d.fill(xs[i],ys[i]+20,xs[i]+w,ys[i]+21,border); d.fill(xs[i],ys[i],xs[i]+1,ys[i]+21,border); d.fill(xs[i]+w-1,ys[i],xs[i]+w,ys[i]+21,border); d.drawCenteredTextWithShadow(mc.textRenderer,keys[i],xs[i]+w/2,ys[i]+7,0xFFFFFFFF);'
+          if old_border not in src:
+              raise SystemExit("DrawContext border source did not match expected incompatible call")
+          src = src.replace(old_border, new_border, 1)
+          client.write_text(src, encoding="utf-8")
+          print("Applied 1.21.11 fixes: functional toggle actions, KeyBinding.Category, and DrawContext border rendering.")
+          PY
+
       - name: Inspect Fabric source compile targets
         shell: bash
         run: |
