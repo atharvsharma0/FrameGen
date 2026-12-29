@@ -66,6 +66,11 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
+      - name: Inspect Fabric source compile targets
+        shell: bash
+        run: |
+          find source -type f \\( -name 'CreepMenuScreen.java' -o -name 'CreepClient.java' \\) -print -exec sed -n '1,240p' {} \\\;
+
       - name: Build mod (retry transient Maven failures)
         shell: bash
         run: |
